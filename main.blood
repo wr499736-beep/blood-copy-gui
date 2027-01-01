@@ -1,0 +1,79 @@
+namespace bloodcopy
+
+@derive(Copy, Eq)
+enum Msg { Source, Destination, Copy, Noop }
+
+struct State {
+    source: str = "",
+    destination: str = "",
+    status: str = "Выберите файл для копирования",
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box { gap: 12.0, pad: ui.Insets.all(18.0) }) {
+        v => {
+            v.button("title", "Копирователь файлов", Msg.Noop)
+            v.button("choose_source", "1. Выбрать исходный файл…", Msg.Source)
+            v.button("source", "Источник: ${s.source}", Msg.Noop)
+            v.button("choose_dest", "2. Выбрать, где сохранить…", Msg.Destination)
+            v.button("destination", "Назначение: ${s.destination}", Msg.Noop)
+            v.button("copy", "КОПИРОВАТЬ", Msg.Copy)
+            v.button("status", s.status, Msg.Noop)
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemFs, ui.desktop.DesktopSys, ui.desktop.Host.Live } {
+        ui.app.run("Копирователь файлов", 760.0, 360.0, State {},
+            |s, mut v| { draw(s, mut v) },
+            |mut s, move msg, mut _cmds| {
+                match msg {
+                    Msg.Noop => {}
+                    Msg.Source => {
+                        let paths = ui.desktop.open_files(ui.desktop.OpenFileOptions {
+                            title: .Some("Выберите исходный файл"),
+                            prompt: .Some("Выбрать"),
+                        }) catch { e => {
+                            let _ = e
+                            s.status = "Не удалось открыть диалог выбора файла"
+                            return
+                        } }
+                        if paths is .Some(items) {
+                            if items.len() > 0 {
+                                s.source = items[0].clone()
+                                s.status = "Исходный файл выбран"
+                            }
+                        }
+                    }
+                    Msg.Destination => {
+                        let path = ui.desktop.save_file(ui.desktop.SaveFileOptions {
+                            title: .Some("Где сохранить копию"),
+                            prompt: .Some("Сохранить"),
+                        }) catch { e => {
+                            let _ = e
+                            s.status = "Не удалось открыть диалог сохранения"
+                            return
+                        } }
+                        if path is .Some(p) {
+                            s.destination = p
+                            s.status = "Путь назначения выбран"
+                        }
+                    }
+                    Msg.Copy => {
+                        if s.source == "" || s.destination == "" {
+                            s.status = "Сначала выберите источник и назначение"
+                            return
+                        }
+                        let bytes = std.sys.Fs.copy_file(s.source, s.destination) catch { e => {
+                            let _ = e
+                            s.status = "Ошибка: файл не скопирован. Проверьте путь и доступ"
+                            return
+                        } }
+                        s.status = "Готово! Скопировано ${bytes} байт"
+                    }
+                }
+            }
+        )
+    }
+}

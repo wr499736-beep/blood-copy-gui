@@ -1,0 +1,17 @@
+Package {
+    name: "bloodcopy"
+    version: "0.1.0"
+    src: "."
+    entry: "bloodcopy.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+        Dep { name: "ui.desktop", allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: []
+        windows: Link {
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+}
